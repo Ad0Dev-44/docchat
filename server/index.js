@@ -3,20 +3,22 @@ import express from 'express';
 import session from 'express-session';
 import bcrypt from 'bcrypt';
 import { PrismaClient } from '@prisma/client';
+import { PrismaNeon } from '@prisma/adapter-neon'; // Neon HTTPS adapter — note the casing: Http, not HTTP
 
 // ===== 2. APP SETUP (just below the imports) =====
 const app = express();
-const prisma = new PrismaClient();
+// Connect Prisma to Neon over HTTPS (port 443) so it works on networks that block 5432.
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL not loaded — start with: node --watch --env-file=.env index.js');
+const adapter = new PrismaNeon({connectionString: process.env.DATABASE_URL}); // pass the connection STRING directly
+const prisma = new PrismaClient({ adapter });
 app.use(express.json());
 
 // sessions: remembers who is logged in, via a signed cookie
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET || 'dev-only-secret',
-    resave: false,
-    saveUninitialized: false,
-  })
-);
+app.use(session({
+secret: process.env.SESSION_SECRET || 'dev-only-secret',
+resave: false,
+saveUninitialized: false,
+}));
 
 // ===== 3. ROUTES (all go here, ABOVE app.listen) =====
 
