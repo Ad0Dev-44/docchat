@@ -1,47 +1,59 @@
-
 import { useState, useEffect } from 'react';
+
 import LoginForm from './components/LoginForm';
 import RegisterForm from './components/RegisterForm';
+import Uploader from './components/Uploader';
+import Chat from './components/Chat';
 
 function App() {
-  const [user, setUser] = useState(null); // null = logged out
+    const [user, setUser] = useState(null);    
+    const [documentId, setDocumentId] = useState(null);
 
-  useEffect(() => {
-    // on load, ask the server who we are
-    fetch('/api/me', { credentials: 'include' })
-      .then((r) => r.json())
-      .then((data) => setUser(data.user)); // {id,name} or null
-  }, []);
+    // the active uploaded document
+    useEffect(() => {   
+        // on load, ask "who am I?"
+        fetch('/api/me', {
+            credentials: 'include'
+        })
+            .then((r) => r.json())
+            .then((data) => setUser(data.user));
+    }, []);
 
-  async function logout() {
-    await fetch('/api/logout', {
-      method: 'POST',
-      credentials: 'include',
-    });
+    async function logout() {
+        await fetch('/api/logout', {
+            method: 'POST',
+            credentials: 'include'
+        });
 
-    setUser(null); // back to logged-out view
-  }
+        setUser(null);
+    }
 
-  if (user) {
-    // LOGGED IN
+    if (user) {
+        // LOGGED IN: upload + chat
+        return (
+            <main>
+                <p>
+                    Hi, {user.name}!{' '}
+                    <button onClick={logout}>Log out</button>
+                </p>
+
+                <Uploader onUploaded={setDocumentId} />
+
+                <Chat documentId={documentId} />
+            </main>
+        );
+    }
+
+    // LOGGED OUT: the forms
     return (
-      <main>
-        <p>Hi, {user.name}!</p>
-        <button onClick={logout}>Log out</button>
-      </main>
+        <main>
+            <h2>Create an account</h2>
+            <RegisterForm onLoggedIn={setUser} />
+
+            <h2>Or log in</h2>
+            <LoginForm onLoggedIn={setUser} />
+        </main>
     );
-  }
-
-  return (
-    // LOGGED OUT
-    <main>
-      <h2>Create an account</h2>
-      <RegisterForm onLoggedIn={setUser} />
-
-      <h2>Or log in</h2>
-      <LoginForm onLoggedIn={setUser} />
-    </main>
-  );
 }
 
 export default App;
