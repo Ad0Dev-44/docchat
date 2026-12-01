@@ -23,11 +23,22 @@ const REGISTRATION_OPEN = !IS_PRODUCTION;
 app.use(express.json());
 
 // sessions: remembers who is logged in, via a signed cookie
+
+app.set('trust proxy', 1); // trust Render's HTTPS proxy, so Express knows the
+                           // request was secure
+
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'dev-only-secret',
-  resave: false,
-  saveUninitialized: false,
+  secret: process.env.SESSION_SECRET, // signs the session cookie so it can't be forged
+  resave: false, // don't re-save an unchanged session
+  saveUninitialized: false, // don't create a session until there's something to store
+
+  cookie: {
+    secure: IS_PRODUCTION, // secure: HTTPS-only cookie (live only);
+                           // IS_PRODUCTION from Step 4
+    sameSite: 'lax'
+  }
 }));
+
 
 const llm = new OpenAI({
   apiKey: process.env.LLM_API_KEY,
