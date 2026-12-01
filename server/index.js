@@ -15,6 +15,7 @@ const app = express();
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL not loaded — start with: node --watch --env-file=.env index.js');
 const adapter = new PrismaNeon({ connectionString: process.env.DATABASE_URL }); // pass the connection STRING directly
 const prisma = new PrismaClient({ adapter });
+
 // DocChat is a demo: sign-up is open in development, closed on the live site.
 // We flip it with an env var that we set ONLY on Render (Step 6).
 const IS_PRODUCTION = process.env.APP_ENV === 'production';
@@ -23,9 +24,7 @@ const REGISTRATION_OPEN = !IS_PRODUCTION;
 app.use(express.json());
 
 // sessions: remembers who is logged in, via a signed cookie
-
-app.set('trust proxy', 1); // trust Render's HTTPS proxy, so Express knows the
-                           // request was secure
+app.set('trust proxy', 1); // trust Render's HTTPS proxy, so Express knows the request was secure
 
 app.use(session({
   secret: process.env.SESSION_SECRET, // signs the session cookie so it can't be forged
@@ -33,12 +32,10 @@ app.use(session({
   saveUninitialized: false, // don't create a session until there's something to store
 
   cookie: {
-    secure: IS_PRODUCTION, // secure: HTTPS-only cookie (live only);
-                           // IS_PRODUCTION from Step 4
+    secure: IS_PRODUCTION, // secure: HTTPS-only cookie (live only)
     sameSite: 'lax'
   }
 }));
-
 
 const llm = new OpenAI({
   apiKey: process.env.LLM_API_KEY,
@@ -65,7 +62,6 @@ app.get('/api/health', (req, res) => {
 // REGISTER: create a user with a hashed password
 app.post('/api/register', async (req, res) => {
   if (!REGISTRATION_OPEN) {
-    // ADD these 3 lines at the very top of the route
     return res.status(403).json({ error: 'Sign-up is disabled on this educational demo. Accounts are created during development only.' });
   }
 
@@ -95,7 +91,7 @@ app.post('/api/login', async (req, res) => {
   res.json({ id: user.id, name: user.name });
 });
 
-// WHO AM I: lets the front end know if someone is logged in
+// WHO AM I: lets the front end know if someone is logged in + whether sign-up is open
 app.get('/api/me', async (req, res) => {
   const registrationOpen = REGISTRATION_OPEN; // tell the UI whether to enable the sign-up form
   if (!req.session.userId) return res.json({ user: null, registrationOpen }); // nobody logged in → user: null
@@ -229,22 +225,6 @@ app.use(express.static(path.join(process.cwd(), '../client/dist'))); // process.
 app.use((req, res) => // runs LAST, so API routes win
   res.sendFile(path.join(process.cwd(), '../client/dist/index.html')) // let React handle the in-app routing
 );
-
-
- // serve the built React site — hand out the files in client/dist
- // (index.html, JS, CSS) as-is
-app.use(express.static(path.join(process.cwd(), '../client/dist')));
-// process.cwd() is server/, so ../client/dist
-
-// catch-all: any request that didn't match an /api route above
-// gets the React app's index.html
-app.use((req, res) => {
-  // runs LAST, so API routes win
-  res.sendFile(
-    path.join(process.cwd(), '../client/dist/index.html')
-  ); // let React handle the in-app routing
-});
-
 
 // ===== 4. START THE SERVER (always the LAST line) =====
 app.listen(3000, () => console.log('Server running on http://localhost:3000'));
