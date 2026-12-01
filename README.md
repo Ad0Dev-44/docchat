@@ -8,7 +8,7 @@ Upload a PDF or text file, then chat with an AI that answers using only that doc
 
 - Register / log in with email and password (passwords hashed with bcrypt, sessions via signed cookies)
 - Upload a PDF or plain-text document; its text is extracted and stored
-- Ask questions about the document — answers are grounded in its content by Gemini
+- Ask questions about the document — answers are grounded in its content by Groq
 - Chat history is saved per document and restored after a reload
 - Optional sign-up lock (`APP_ENV`) for the public educational demo
 
@@ -20,7 +20,7 @@ Upload a PDF or text file, then chat with an AI that answers using only that doc
 | Back end | Node.js, Express 5, express-session, multer, pdf-parse |
 | Database | PostgreSQL on [Neon](https://neon.tech), accessed through Prisma 6 |
 | DB connection | Neon adapter over HTTPS (port 443), so it works on networks that block port 5432 |
-| AI | Google Gemini (`@google/genai`) |
+| AI | Groq (`openai/gpt-oss-120b`) |
 | Hosting | Render (production) |
 
 ## How It Works
@@ -42,7 +42,7 @@ A web app is three cooperating pieces:
 1. You type in `Chat.jsx` and click **Ask**, which runs `fetch('POST /api/chat', ...)`.
 2. In development, the Vite proxy forwards it to Express on port 3000.
 3. Middleware (`express.json`, `express-session`, `requireLogin`) runs, then the `/api/chat` route.
-4. The route uses Prisma to read your document and recent messages from Neon, calls Gemini, and saves the two new `Message` rows.
+4. The route uses Prisma to read your document and recent messages from Neon, calls Groq, and saves the two new `Message` rows.
 5. The JSON reply goes back through the proxy and `Chat.jsx` adds the bot's bubble.
 
 ## Project Structure
@@ -98,7 +98,7 @@ Leftover files that are safe to delete: `server/generated/`, `client/src/compone
 **`index.js`** is organized in four zones:
 
 1. **Imports**: express, express-session, bcrypt, `@google/genai`, multer, pdf-parse, Prisma and the Neon adapter.
-2. **Setup**: creates the app, builds the Prisma client through the Neon adapter (throws a clear error if `DATABASE_URL` is missing), sets `IS_PRODUCTION` / `REGISTRATION_OPEN` from `APP_ENV`, and wires up `express.json()`, Gemini, multer, sessions, and the `requireLogin` middleware.
+2. **Setup**: creates the app, builds the Prisma client through the Neon adapter (throws a clear error if `DATABASE_URL` is missing), sets `IS_PRODUCTION` / `REGISTRATION_OPEN` from `APP_ENV`, and wires up `express.json()`, Groq, multer, sessions, and the `requireLogin` middleware.
 3. **Routes** (always above `app.listen`):
 4. **Start**: `app.listen(3000, ...)`.
 
@@ -112,7 +112,7 @@ Leftover files that are safe to delete: `server/generated/`, `client/src/compone
 | GET | `/api/me` | "Who am I?" plus the `registrationOpen` flag |
 | POST | `/api/logout` | Destroys the session |
 | POST | `/api/upload` | *(login required)* Receives the file via multer, extracts text (PDF via pdf-parse, otherwise plain text), saves a `Document` |
-| POST | `/api/chat` | *(login required)* Checks document ownership, loads the last 6 turns for memory, grounds Gemini in the document text, saves both turns, returns the reply |
+| POST | `/api/chat` | *(login required)* Checks document ownership, loads the last 6 turns for memory, grounds Groq in the document text, saves both turns, returns the reply |
 | GET | `/api/history` | Returns the user's saved turns for one document |
 | GET | `/api/documents` | Lists the user's documents (used to restore the active one on reload) |
 
@@ -134,7 +134,7 @@ Uses the classic `prisma-client-js` generator and PostgreSQL (URL from `DATABASE
 
 - Node.js (recent LTS or newer)
 - A [Neon](https://neon.tech) PostgreSQL database
-- A Google Gemini API key
+- A Grok API key
 
 ### 1. Install dependencies
 
@@ -149,8 +149,9 @@ Create `server/.env` (this file is git-ignored; never commit it):
 
 ```env
 DATABASE_URL=your_neon_connection_string
-GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=your_gemini_model_name
+LLM_API_KEY=your_llm_api_key
+LLM_BASE_URL=grok_url
+LLM_MODEL=your_llm_model_name
 SESSION_SECRET=a_long_random_string
 ```
 
@@ -192,7 +193,7 @@ This creates `client/dist/`, which Express serves alongside the API from a singl
 
 ## Deployment (Render)
 
-There is no `.env` file on Render. Enter the same variables (`DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `SESSION_SECRET`, `APP_ENV`) in Render's dashboard; they become real environment variables read through `process.env.NAME`. Set `APP_ENV` to production to lock sign-up for the educational demo.
+There is no `.env` file on Render. Enter the same variables (`DATABASE_URL`, `LLM_API_KEY`, `LLM_BASE_URL', `LLM_MODEL`, `SESSION_SECRET`, `APP_ENV`) in Render's dashboard; they become real environment variables read through `process.env.NAME`. Set `APP_ENV` to production to lock sign-up for the educational demo.
 
 ## Which File Do I Edit?
 
@@ -221,7 +222,6 @@ Safe to delete; none of these affect the running app:
 - `server/generated/`
 - The `postinstall` line in `server/package.json`
 - `client/src/components/ProjectCard.jsx`, `client/src/App.css`, `client/src/assets/`
-- The duplicate or commented `GEMINI_MODEL` line in `server/.env`
 
 ## Glossary
 
